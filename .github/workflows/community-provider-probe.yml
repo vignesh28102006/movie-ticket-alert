@@ -1,0 +1,39 @@
+name: Community showtime sources probe
+on:
+  push:
+    branches: [community-provider-probe]
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check read-only upstream requests
+        run: |
+          node --input-type=module <<'JS'
+          const bms = 'https://in.bookmyshow.com';
+          const bmsQuery = {dateCode:'20261218',regionCode:'CHEN',isDesktop:'true',xLocationShared:'false',memberId:'',lsId:'',subCode:''};
+          const json = {accept:'application/json', 'x-region-code':'CHEN', 'x-region-slug':'chennai', 'x-app-code':'WEB'};
+          const movie = 'ET00439706';
+          const districtQuery = {version:'3',site_id:'1',channel:'mweb',child_site_id:'1',platform:'district',movieCode:'MV176735',city_key:'chennai',content_id:'MV176735',date:'2026-12-18',latitude:'13.0827',longitude:'80.2707',cinemaOrderLogic:'3'};
+          const endpoint = (base, query) => base + '?' + new URLSearchParams(query);
+          const checks = [
+            ['Ticket Monitoring / BookMyShow',endpoint(bms+'/api/movies-data/v5/showtimes-by-event/primary-dynamic',{...bmsQuery,etCodes:movie,refEventCode:movie,appCode:'WEB'}),json],
+            ['Ticket Monitoring / District',endpoint('https://www.district.in/gw/consumer/movies/v5/movie',districtQuery),{accept:'application/json',api_source:'district','x-app-type':'ed_mweb'}],
+            ['BookMyShow Monitor',endpoint(bms+'/api/movies-data/v4/showtimes-by-event/primary-dynamic',{...bmsQuery,eventCode:movie,lat:'13.0827',lon:'80.2707'}),json],
+            ['BookMyShow MCP Webscraper upstream HTML',bms+'/movies/chennai/avengers-doomsday/buytickets/ET00439706/20261218',{accept:'text/html'}]
+          ];
+          await Promise.all(checks.map(async ([name,url,headers]) => {
+            try {
+              const response = await fetch(url,{headers,signal:AbortSignal.timeout(20000)});
+              const body = await response.text();
+              const title = body.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1];
+              const showtimes = [...new Set(body.match(/\b\d{1,2}:\d{2}\s*(?:AM|PM)\b/gi) ?? [])].slice(0,5);
+              let data;
+              try {data=JSON.parse(body)} catch {}
+              console.log('PROBE ' + JSON.stringify({name,status:response.status,title,showtimes,jsonKeys:data ? Object.keys(data) : undefined, sample: data ? body.slice(0,450) : undefined}));
+            } catch (error) {
+              console.log('PROBE ' + JSON.stringify({name,error:error.message,cause:error.cause?.code}));
+            }
+          }));
+          JS
