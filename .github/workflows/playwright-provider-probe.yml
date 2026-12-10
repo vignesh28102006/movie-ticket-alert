@@ -1,0 +1,52 @@
+name: Playwright public showtime probe
+on:
+  push:
+    branches: [playwright-provider-probe]
+permissions: {}
+jobs:
+  showtimes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Read rendered public showtimes
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          const browser = await chromium.launch();
+          const providers = [
+            ['BookMyShow', 'https://in.bookmyshow.com/cinemas/chennai/pvr-vr-chennai-anna-nagar/buytickets/PCAN/20261212', /PVR.*VR Chennai/i],
+            ['District', 'https://www.district.in/movies/makkal-kaavalan-movie-tickets-in-chennai-MV235146?frmtid=8xkwre26r3t&fromdate=2026-12-12', /Kamala Cinemas|Vettri Theatres|Varadaraja Cinemas/i],
+          ];
+          try {
+            for (const [name, url, cinema] of providers) {
+              const page = await browser.newPage();
+              try {
+                const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 });
+                const status = response?.status();
+                const times = /\b\d{1,2}:\d{2}\s*(AM|PM)\b/i;
+                if (response?.ok()) {
+                  await page.waitForFunction(({ cinemaPattern, timePattern }) => {
+                    const body = document.body?.innerText ?? '';
+                    return new RegExp(cinemaPattern, 'i').test(body) && new RegExp(timePattern, 'i').test(body);
+                  }, { cinemaPattern: cinema.source, timePattern: times.source }, { timeout: 15000 }).catch(() => {});
+                }
+                const body = await page.locator('body').innerText({ timeout: 5000 });
+                const verified = response?.ok() && cinema.test(body) && times.test(body);
+                console.log(JSON.stringify({ provider: name, status, title: await page.title(), verified, showtime: verified ? body.match(times)?.[0] : undefined }));
+                if (!verified) process.exitCode = 1;
+              } catch (error) {
+                console.log(JSON.stringify({ provider: name, error: error.message }));
+                process.exitCode = 1;
+              } finally {
+                await page.close();
+              }
+            }
+          } finally {
+            await browser.close();
+          }
+          JS
