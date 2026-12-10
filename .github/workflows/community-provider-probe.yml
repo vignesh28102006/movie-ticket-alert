@@ -15,13 +15,13 @@ jobs:
           const bmsQuery = {dateCode:'20261218',regionCode:'CHEN',isDesktop:'true',xLocationShared:'false',memberId:'',lsId:'',subCode:''};
           const json = {accept:'application/json', 'x-region-code':'CHEN', 'x-region-slug':'chennai', 'x-app-code':'WEB'};
           const movie = 'ET00439706';
-          const districtQuery = {version:'3',site_id:'1',channel:'mweb',child_site_id:'1',platform:'district',movieCode:'MV176735',city_key:'chennai',content_id:'MV176735',date:'2026-12-18',latitude:'13.0827',longitude:'80.2707',cinemaOrderLogic:'3'};
+          const districtQuery = {version:'3',site_id:'1',channel:'mweb',child_site_id:'1',platform:'district',movieCode:'chjp5dfqh1',city_key:'chennai',content_id:'176735',date:'2026-12-18',latitude:'13.0827',longitude:'80.2707',cinemaOrderLogic:'3'};
           const endpoint = (base, query) => base + '?' + new URLSearchParams(query);
           const checks = [
             ['Ticket Monitoring / BookMyShow',endpoint(bms+'/api/movies-data/v5/showtimes-by-event/primary-dynamic',{...bmsQuery,etCodes:movie,refEventCode:movie,appCode:'WEB'}),json],
             ['Ticket Monitoring / District',endpoint('https://www.district.in/gw/consumer/movies/v5/movie',districtQuery),{accept:'application/json',api_source:'district','x-app-type':'ed_mweb'}],
             ['BookMyShow Monitor',endpoint(bms+'/api/movies-data/v4/showtimes-by-event/primary-dynamic',{...bmsQuery,eventCode:movie,lat:'13.0827',lon:'80.2707'}),json],
-            ['BookMyShow MCP Webscraper upstream HTML',bms+'/movies/chennai/avengers-doomsday/buytickets/ET00439706/20261218',{accept:'text/html'}]
+            ['BookMyShow MCP Webscraper upstream HTML',bms+'/buytickets/showtimes-chennai/movie-chennai-ET00439706-MT/20261218',{accept:'text/html'}]
           ];
           await Promise.all(checks.map(async ([name,url,headers]) => {
             try {
